@@ -70,6 +70,7 @@ class Config:
     # DataLoader 与运行设置。
     num_workers: int = 4
     seed: int = 42
+    # CUDA 自动混合精度：卷积等使用 FP16 加速/省显存，敏感计算保留 FP32。
     use_amp: bool = True
 
     # 训练监控：每隔若干轮生成每类一张图片。

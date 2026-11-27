@@ -18,7 +18,6 @@ import argparse
 import csv
 import os
 import random
-import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -284,7 +283,16 @@ def train(args: argparse.Namespace) -> None:
         lr=config.learning_rate,
         weight_decay=config.weight_decay,
     )
+    # AMP = Automatic Mixed Precision（自动混合精度）。模型参数仍主要保存为 FP32，
+    # 但训练前向时，PyTorch 会自动让适合的卷积/矩阵乘法使用 FP16，并让对精度
+    # 敏感的操作继续使用 FP32。这样通常能利用 NVIDIA Tensor Core 提速，同时
+    # 显著减少激活张量占用的显存；这里仅在配置启用且设备为 CUDA 时使用 AMP。
     amp_enabled = config.use_amp and device.type == "cuda"
+
+    # FP16 能表示的最小非零数比 FP32 大，反向传播中的微小梯度可能变成 0（下溢）。
+    # GradScaler 会先把 loss 放大再反向传播，使梯度落入 FP16 可表示范围；更新参数
+    # 前再恢复真实尺度。若发现 inf/NaN，它会跳过本次更新并自动调小缩放倍数。
+    # enabled=False 时该对象退化为普通 FP32 流程，因此训练代码无需写两套分支。
     grad_scaler = torch.amp.GradScaler("cuda", enabled=amp_enabled)
 
     start_epoch = 0
@@ -356,6 +364,8 @@ def train(args: argparse.Namespace) -> None:
                 labels = labels.to(device, non_blocking=True)
                 optimizer.zero_grad(set_to_none=True)
 
+                # autocast 只包围前向计算和 loss：它按算子自动选择 FP16/FP32，
+                # 无需手工把模型或图片调用 .half()。离开上下文后再进行缩放反传。
                 with torch.amp.autocast(
                     device_type=device.type,
                     dtype=torch.float16,
@@ -365,12 +375,16 @@ def train(args: argparse.Namespace) -> None:
                         model, images, labels, config.condition_dropout
                     )
 
+                # 1. 放大 loss 后反传，避免 FP16 小梯度下溢。
                 grad_scaler.scale(loss).backward()
+                # 2. 梯度裁剪必须看真实梯度，所以先除掉 GradScaler 的放大倍数。
                 grad_scaler.unscale_(optimizer)
                 gradient_norm = clip_grad_norm_(
                     model.parameters(), config.gradient_clip_norm
                 )
+                # 3. 若梯度有限则执行 optimizer.step()，否则安全跳过该次参数更新。
                 grad_scaler.step(optimizer)
+                # 4. 根据本次是否溢出，动态调整下一步使用的 loss 缩放倍数。
                 grad_scaler.update()
                 ema.update(model)
 
@@ -623,8 +637,6 @@ def build_parser() -> argparse.ArgumentParser:
         type=positive_int,
         help="达到该 global step 后保存并退出，适合短收敛验证",
     )
-    train_parser.set_defaults(function=train)
-
     sample_parser = subparsers.add_parser("sample", help="使用 EMA 模型生成图片")
     prompt_group = sample_parser.add_mutually_exclusive_group(required=True)
     prompt_group.add_argument(
@@ -662,21 +674,21 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="额外保存第一张图片的若干去噪阶段",
     )
-    sample_parser.set_defaults(function=sample_images)
     return parser
 
 
-def main() -> int:
+def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
-    try:
-        args.function(args)
-    except KeyboardInterrupt:
-        print("\n用户中断。最近一个完整 epoch 的 checkpoint 已保留。", file=sys.stderr)
-        return 130
-    return 0
+
+    # 直接根据命令调用对应函数，不把函数对象藏进 argparse 的 args 中。
+    # 这样从入口往下读，就能立即看出 train 和 sample 分别走哪条路径。
+    if args.command == "train":
+        train(args)
+    elif args.command == "sample":
+        sample_images(args)
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()
 
