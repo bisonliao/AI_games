@@ -1,0 +1,5 @@
+# Fashion-MNIST 原始数据、检查点、损失记录和生成图片。
+data/
+outputs/
+__pycache__/
+*.pyc

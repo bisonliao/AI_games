@@ -1,0 +1,9 @@
+# 当前项目实际验证过的依赖版本。
+# 如需特定 CUDA 构建，建议先按 https://pytorch.org/get-started/locally/
+# 安装 torch/torchvision，再执行 pip install -r requirements.txt。
+torch==2.11.0
+torchvision==0.26.0
+numpy==1.26.4
+Pillow==12.2.0
+tqdm==4.68.4
+tensorboard==2.21.0
