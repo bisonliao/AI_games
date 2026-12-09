@@ -1,0 +1,2 @@
+本项目的目的是希望通过toy problem帮我加深对VAE的理解，因为VAE在很多RL算法里都有出现，我需要形成肌肉记忆和直观的理解。
+toy problem具体就是基于FashionMNIST数据集，训练一个条件VAE模型，根据FashionMNIST的标签作为条件，实现文生图，Decoder可以生成对应的一张图片。

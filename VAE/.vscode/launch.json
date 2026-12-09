@@ -1,0 +1,25 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "训练调试（3 epochs × 3 updates）",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/train.py",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "args": [
+        "--device",
+        "auto"
+      ],
+      "env": {
+        "VAE_EPOCHS": "3",
+        "VAE_MAX_TRAIN_BATCHES": "3",
+        "VAE_BATCH_SIZE": "128",
+        "VAE_TRAIN_SAMPLES": "384",
+        "VAE_VAL_SAMPLES": "128",
+        "VAE_DISABLE_TENSORBOARD": "1"
+      }
+    }
+  ]
+}

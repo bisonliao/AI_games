@@ -1,0 +1,4 @@
+# PyTorch 的 CPU/CUDA 版本请按 README 选择，避免覆盖已有的 GPU 环境。
+torch>=2.1
+torchvision>=0.16
+tensorboard>=2.14
